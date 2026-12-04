@@ -1,0 +1,52 @@
+# .github/workflows/deploy.yml in EACH repo. Change IMAGE name per repo.
+name: build-and-deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+env:
+  IMAGE: ghcr.io/devyansh26/campus_connect   # api repo; use ml-service / campus-connect elsewhere
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # keep your existing Day 8 test steps here (npm ci && npm test / pytest)
+      - run: echo "tests go here"
+  build-push:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          # React repo only: build-args: |
+          #   VITE_API_URL=https://api.${{ vars.DOMAIN }}
+          #   VITE_ML_URL=https://ml.${{ vars.DOMAIN }}
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH and redeploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: azureuser
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            cd /opt/campus
+            sed -i 's/^API_TAG=.*/API_TAG=${{ github.sha }}/' .env   # ml repo: ML_TAG, react repo: WEB_TAG
+            ./deploy.sh
