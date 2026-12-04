@@ -7,7 +7,7 @@ permissions:
   contents: read
   packages: write
 env:
-  IMAGE: ghcr.io/devyansh26/campus_connect   # api repo; use ml-service / campus-connect elsewhere
+  IMAGE: ghcr.io/devyansh26/campus_connect_frontend   # api repo; use ml-service / campus-connect elsewhere
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -33,9 +33,10 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
-          # React repo only: build-args: |
-          #   VITE_API_URL=https://api.${{ vars.DOMAIN }}
-          #   VITE_ML_URL=https://ml.${{ vars.DOMAIN }}
+          # React repo only: 
+          build-args: |
+            VITE_API_URL=https://api.${{ vars.DOMAIN }}
+            VITE_ML_URL=https://ml.${{ vars.DOMAIN }}
   deploy:
     needs: build-push
     runs-on: ubuntu-latest
@@ -48,5 +49,5 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             cd /opt/campus
-            sed -i 's/^API_TAG=.*/API_TAG=${{ github.sha }}/' .env   # ml repo: ML_TAG, react repo: WEB_TAG
+            sed -i 's/^WEB_TAG=.*/API_TAG=${{ github.sha }}/' .env   # ml repo: ML_TAG, react repo: WEB_TAG
             ./deploy.sh
